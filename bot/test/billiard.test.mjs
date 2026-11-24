@@ -85,3 +85,37 @@ test('nobody to nudge before a friend has joined', async () => {
   assert.equal((await as(HOST, '/bl/push', env, { room, seq: '0', data: '{}' })).body.ok, true);
   assert.equal(world.tg.length, 0);
 });
+
+// ---- jonli mo'ljal va bevosita ulanish (WebRTC) xabarlari: server faqat raqibga yetkazadi ----
+const both = async () => { const room = await open(); await as(FRIEND, '/bl/join', env, { room }); return room; };
+const clearX = () => { try { env.DB.raw.exec('DELETE FROM blx'); } catch (e) {} };
+
+test('a connection signal reaches only the opponent, and only once', async () => {
+  clearX(); const room = await both();
+  assert.equal((await as(HOST, '/bl/sig', env, { room, data: '{"o":"sdp"}' })).body.ok, true);
+  assert.equal((await as(HOST, '/bl/poll', env, { room, since: 0 })).body.sig, undefined, 'not echoed to the sender');
+  assert.equal((await as(FRIEND, '/bl/poll', env, { room, since: 0 })).body.sig, '{"o":"sdp"}');
+  assert.equal((await as(FRIEND, '/bl/poll', env, { room, since: 0 })).body.sig, undefined, 'delivered once');
+});
+
+test('signals need both players and a member of the room; oversized ones are refused', async () => {
+  clearX(); const lonely = await open();
+  assert.equal((await as(HOST, '/bl/sig', env, { room: lonely, data: 'x' })).body.ok, false);
+  const room = await both();
+  assert.equal((await as(OTHER, '/bl/sig', env, { room, data: 'x' })).status, 403);
+  assert.equal((await as(HOST, '/bl/sig', env, { room, data: 'x'.repeat(12001) })).body.ok, false);
+  assert.equal((await as(OTHER, '/bl/aim', env, { room, data: '{}' })).status, 403);
+  assert.equal((await as(HOST, '/bl/aim', env, { room, data: 'x'.repeat(601) })).body.ok, false);
+});
+
+test('live aim: the opponent sees the latest aim while it is fresh, then it expires', async () => {
+  clearX(); const room = await both(), realNow = Date.now;
+  try {
+    await as(HOST, '/bl/aim', env, { room, data: '{"a":1}' }); await as(HOST, '/bl/aim', env, { room, data: '{"a":2}' });
+    assert.equal((await as(FRIEND, '/bl/poll', env, { room, since: 0 })).body.aim, '{"a":2}', 'latest wins');
+    assert.equal((await as(FRIEND, '/bl/poll', env, { room, since: 0 })).body.aim, '{"a":2}', 'stays while fresh');
+    assert.equal((await as(HOST, '/bl/poll', env, { room, since: 0 })).body.aim, undefined, 'not echoed to the sender');
+    const t = realNow() + 6000; Date.now = () => t;
+    assert.equal((await as(FRIEND, '/bl/poll', env, { room, since: 0 })).body.aim, undefined, 'stale aim is not shown');
+  } finally { Date.now = realNow; }
+});

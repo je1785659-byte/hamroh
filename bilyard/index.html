@@ -93,7 +93,7 @@ function say(s,t=2.4){msg=s;msgT=t}
 function newGame(mode,o){ERR=null;MODE=mode;AIMG=mode==='net'?NB.aim:AIM;rack(o&&o.rnd);turn=o&&o.first||0;NB.pend=null;score=[0,0];debt=[0,0];brk=true;place=true;pick=false;winner=-1;sel=balls.find(b=>b.cue);ang=-Math.PI/2;pow=0;spin=[0,0];sim=false;shot=null;ST='play';AI=null;say(MODE==='net'&&turn!==NB.you?'Raqib piramidani buzadi':'Sharni "uy"da joylang va piramidani buzing',3.5)}
 function respot(b){b.on=true;b.pot=0;b.fall=0;b.vx=b.vy=b.wx=b.wy=b.wz=0;let x=W/2,y=R+.002,k=0;const free=()=>balls.every(o=>o===b||!o.on||hyp(o.x-x,o.y-y)>2*R+.001);while(!free()&&k<60){k++;x=W/2+((k%2?1:-1)*Math.ceil(k/2))*(2*R+.004);if(x<R+.01||x>W-R-.01){y+=2*R+.004;x=W/2}}b.x=x;b.y=y}
 function strike(b,a,p,sp){const V=.4+Math.pow(p,1.35)*10.6,dx=Math.cos(a),dy=Math.sin(a),k=2.5*V/R*.5;b.vx=dx*V;b.vy=dy*V;b.wx=-dy*k*sp[1];b.wy=dx*k*sp[1];b.wz=-k*sp[0]}
-function fire(){if(pick){pow=0;return}if(sim||!sel||pow<.03){pow=0;return}lastPow=pow;if(MODE==='learn'&&LS.ph==='try')LS.pl={a:ang,p:pow,s:spin.slice()};if(MODE==='net'&&!NB.pend)NB.sh={i:balls.indexOf(sel),a:ang,p:pow,s:spin.slice(),x:sel.x,y:sel.y};strike(sel,ang,pow,spin);
+function fire(){if(pick){pow=0;return}if(sim||!sel||pow<.03){pow=0;return}lastPow=pow;if(MODE==='learn'&&LS.ph==='try')LS.pl={a:ang,p:pow,s:spin.slice()};if(MODE==='net'&&!NB.rp){NB.sh={i:balls.indexOf(sel),a:ang,p:pow,s:spin.slice(),x:sel.x,y:sel.y};NB.id=netId();netOut({f:NB.sh,id:NB.id,r:NB.app})}strike(sel,ang,pow,spin);
  cueFx={x:sel.x,y:sel.y,a:ang,p:pow,t:0};shot={ball:sel,first:null,hits:0,rail:0,railAfter:0,pots:[],brk,home:place&&!brk};sim=true;place=false;(brk&&pow>.55&&BUF.brk&&!QUIET&&SND&&AC?(play('brk',.6+pow*.4),muteT=AC.currentTime+1.4,play('cue',.5)):click(.4+pow*.6,1500,.05));haptic(pow>.6?'heavy':'light');pow=0}
 function cueHome(){const c=balls.find(b=>b.cue);c.on=true;c.pot=0;c.fall=0;c.vx=c.vy=c.wx=c.wy=c.wz=0;c.x=W/2;c.y=H*3/4+.25;let k=0;while(balls.some(o=>o!==c&&o.on&&hyp(o.x-c.x,o.y-c.y)<2*R+.002)&&k++<40)c.x=W/2+((k%2?1:-1)*Math.ceil(k/2))*(2*R+.01);place=true;sel=c}
 function win(me){winner=me;ST='over';haptic('ok')}
@@ -120,37 +120,73 @@ function endShot0(){if(VAR==='ms')return endMs();const s=shot,me=turn,op=1-turn;
 // ================= DO'ST BILAN ONLAYN =================
 // Server faqat oxirgi holatni saqlaydi (/bl/new, /bl/join, /bl/push, /bl/poll). Zarba egasi zarba va undan keyingi holatni yuboradi;
 // raqib shu zarbani o'zida jonlantiradi, oxirida egasi yuborgan holatga tenglashadi — ikki telefonda sharlar bir xil turadi.
-const NB={aim:1,room:'',you:-1,seq:0,names:[],first:0,pend:null,sh:null,busy:0,q:[],t:0,err:'',msg:'',code:''};
+const NB={aim:1,room:'',you:-1,seq:0,names:[],first:0,pend:null,sh:null,busy:0,q:[],t:0,err:'',msg:'',code:'',rp:0,id:'',got:'',app:'',rid:'',ra:null,la:'',lt:0,hold:0};
 const ROOM0=((location.hash||'').match(/r=([a-z0-9]{4,8})/)||[])[1]||'';
-const myTurn=()=>MODE!=='net'||turn===NB.you;
+const myTurn=()=>MODE!=='net'||(turn===NB.you&&!NB.hold);
 const blApi=(p,o)=>{try{return parent!==window&&parent.rnApi?parent.rnApi(p,o):Promise.resolve(null)}catch(e){return Promise.resolve(null)}};
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function snap(){return{b:balls.map(b=>[Math.round(b.x*1e4),Math.round(b.y*1e4),b.on?0:(b.pot||1)]),t:turn,s:score.slice(),d:debt.slice(),f:[+brk,+place,+pick],w:winner}}
 function applySnap(sn){sn.b.forEach((q,i)=>{const b=balls[i];if(!b)return;b.x=q[0]/1e4;b.y=q[1]/1e4;b.on=!q[2];b.pot=q[2];b.vx=b.vy=b.wx=b.wy=b.wz=0;if(b.on)b.fall=0});turn=sn.t;score=sn.s.slice();debt=sn.d.slice();brk=!!sn.f[0];place=!!sn.f[1];pick=!!sn.f[2];winner=sn.w;sim=false;shot=null;pow=0;
  const cue=balls.find(b=>b.cue);if(VAR==='ms'||brk||!sel||!sel.on)sel=cue&&cue.on?cue:balls.find(b=>b.on)||null;if(winner>=0){ST='over';store.set('net',null)}else if(ST==='over')ST='play'}
 function netNew(seed,first,v,pk){if(v){VAR=v;PK=pk;buildTable()}NB.first=first;NB.q=[];newGame('net',{rnd:rng(seed),first})}
-// zarba tugagach: o'zimniki bo'lsa — yuboraman; raqibniki bo'lsa — u yuborgan holatga tenglashaman
-function netAfter(){if(NB.pend){const d=NB.pend;NB.pend=null;const was=turn;applySnap(d.sn);if(ST==='play')say(turn===NB.you?'Navbat sizda':'Raqib yana uradi',1.8)}else{const sn=snap();applySnap(sn);netPush({k:'s',sh:NB.sh,sn})}}
-function netPush(d){d.by=NB.you;NB.q.push(d);netSend()}
+// zarba tugagach: o'zimniki bo'lsa — yuboraman; raqibniki bo'lsa — u yuborgan holatga tenglashaman (holat hali kelmagan bo'lsa, kelguncha kutaman)
+function netAfter(){if(NB.rp){NB.rp=0;const d=NB.pend;NB.pend=null;if(d&&d.sn){applySnap(d.sn);NB.app=NB.rid=d.id||'';NB.hold=0;if(ST==='play')say(turn===NB.you?'Navbat sizda':'Raqib yana uradi',1.8)}else NB.hold=.001}
+ else{const sn=snap();applySnap(sn);netPush({k:'s',sh:NB.sh,sn,id:NB.id})}}
+const netId=()=>Math.random().toString(36).slice(2,10);
+// jonli xabar (mo'ljal yoki "zarba berildi"): bevosita kanal bo'lsa — undan, bo'lmasa server orqali
+function netOut(o){if(!NB.room)return;if(p2Up())p2Send(o);else blApi('/bl/aim',{room:NB.room,data:JSON.stringify(o)})}
+function netPush(d){d.by=NB.you;d.id=d.id||netId();NB.app=d.id;NB.ra=null;NB.la='';NB.q.push(d);p2Send({t:'d',d});netSend()}
 function netSend(){if(NB.busy||!NB.q.length||!NB.room)return;NB.busy=1;const d=NB.q[0],room=NB.room;blApi('/bl/push',{room,seq:NB.seq,data:JSON.stringify(d)}).then(j=>{NB.busy=0;if(room!==NB.room)return;
-  if(!j){NB.err='Aloqa yo\'q, qayta urinilmoqda…';setTimeout(netSend,1500);return}NB.err='';if(j.ok){NB.seq=j.seq;NB.q.shift();netSend()}else if(j.error==='seq'){NB.q=[];netSync()}else{NB.q.shift();NB.err='Xona topilmadi';}})}
+  if(!j){NB.err='Aloqa yo\'q, qayta urinilmoqda…';setTimeout(netSend,1500);return}NB.err='';if(j.ok){NB.seq=j.seq;NB.q.shift();netSend()}
+  else if(j.error==='seq'){ // serverda men ko'rmagan yozuv bor: u raqibning men bevosita kanaldan olib bo'lgan zarbasi bo'lsa — tartib raqamini yangilab, qayta yuboraman
+   NB.busy=1;blApi('/bl/poll',{room,since:0}).then(k=>{NB.busy=0;if(room!==NB.room)return;if(!k||!k.ok){setTimeout(netSend,1500);return}let o=null;try{o=JSON.parse(k.data)}catch(e){}NB.names=k.names||NB.names;
+    if(o&&o.id&&o.id===NB.rid){NB.seq=k.seq;netSend()}else{NB.q=[];if(o)netRecv(o,k.seq,true);NB.seq=k.seq}})}
+  else{NB.q.shift();NB.err='Xona topilmadi';}})}
 function netSync(){const room=NB.room;blApi('/bl/poll',{room,since:0}).then(j=>{if(room!==NB.room||!j||!j.ok)return;NB.names=j.names||NB.names;if(j.data)netRecv(JSON.parse(j.data),j.seq,true);NB.seq=j.seq})}
-function netRecv(d,seq,hard){if(d.k==='n'){netNew(d.seed,d.first);return}
- if(d.k==='r'){if(ST!=='over'){winner=1-d.by;ST='over';say(d.by===NB.you?'Siz taslim bo\'ldingiz':'Raqib taslim bo\'ldi',3)}store.set('net',null);return}
+function netRecv(d,seq,hard){if(!hard&&d.id&&(d.id===NB.app||d.id===NB.rid))return; // bevosita kanaldan olib bo'lingan — server nusxasi takror qo'llanmaydi
+ const mark=()=>{if(d.id){NB.app=d.id;if(d.by!==NB.you)NB.rid=d.id}NB.hold=0;NB.ra=null};
+ if(d.k==='n'){mark();netNew(d.seed,d.first);return}
+ if(d.k==='r'){mark();if(ST!=='over'){winner=1-d.by;ST='over';say(d.by===NB.you?'Siz taslim bo\'ldingiz':'Raqib taslim bo\'ldi',3)}store.set('net',null);return}
  if(!d.sn)return;if(d.by===NB.you&&!hard)return;
- if(d.k==='s'&&d.by!==NB.you&&!hard&&seq===NB.seq+1&&!sim&&ST==='play'&&d.sh&&balls[d.sh.i]&&balls[d.sh.i].on){const b=balls[d.sh.i];b.x=d.sh.x;b.y=d.sh.y;sel=b;ang=d.sh.a;pow=d.sh.p;spin=d.sh.s;pick=false;NB.pend=d;fire();if(!sim){NB.pend=null;applySnap(d.sn)}}
- else{NB.pend=null;applySnap(d.sn);if(d.k==='k'&&d.by!==NB.you)say('Raqib stoldan shar oldi',1.8)}}
-function netTick(dt){if(!NB.room||(MODE!=='net'&&ST!=='net'))return;NB.t-=dt;if(NB.t>0||NB.busy||NB.q.length||sim)return;NB.t=document.hidden?5:(ST==='net'||!myTurn()||ST==='over')?1.5:4;const room=NB.room,lob=ST==='net';
+ if(!hard&&d.id&&d.id===NB.got){if(sim&&NB.rp)NB.pend=d;else{mark();applySnap(d.sn)}return} // zarbani oldinroq jonlantira boshlaganman: faqat yakuniy holat kerak
+ if(d.k==='s'&&d.by!==NB.you&&!hard&&seq===NB.seq+1&&!sim&&ST==='play'&&d.sh&&balls[d.sh.i]&&balls[d.sh.i].on){const b=balls[d.sh.i];b.x=d.sh.x;b.y=d.sh.y;sel=b;ang=d.sh.a;pow=d.sh.p;spin=d.sh.s;pick=false;NB.pend=d;NB.got=d.id||'';NB.rp=1;NB.ra=null;fire();if(!sim){NB.rp=0;NB.pend=null;mark();applySnap(d.sn)}}
+ else{NB.pend=null;NB.rp=0;mark();applySnap(d.sn);if(d.k==='k'&&d.by!==NB.you)say('Raqib stoldan shar oldi',1.8)}}
+// raqibdan jonli xabar: mo'ljal holati yoki "zarba berildi" (zarba tugashini kutmasdan shu zahoti jonlantiriladi). r — ikkalamiz bir xil holatda ekanimiz belgisi
+function netLive(o){if(MODE!=='net'||ST!=='play'||turn===NB.you||NB.hold||!o||o.r!==NB.app)return;
+ if(o.f){const h=o.f,b=balls[h.i];if(sim||!o.id||o.id===NB.got||!b||!b.on)return;b.x=h.x;b.y=h.y;sel=b;ang=h.a;pow=h.p;spin=h.s;pick=false;NB.got=o.id;NB.rp=1;NB.pend=null;NB.ra=null;fire();if(!sim)NB.rp=0}
+ else if(o.a!=null&&Array.isArray(o.s))NB.ra=o}
+// har kadr: navbat menda bo'lsa — mo'ljalimni yuboraman (bevosita: ~12 marta/s, server: 1 marta/s, faqat o'zgarganda); raqibda bo'lsa — uning mo'ljaliga silliq yaqinlashaman
+function netLiveTick(dt){if(MODE!=='net'||ST!=='play'||!NB.room)return;if(NB.hold&&(NB.hold+=dt)>6){NB.hold=0;netSync()}
+ if(turn===NB.you&&!NB.hold){if(sim||!sel||pick)return;NB.lt-=dt;if(NB.lt>0)return;NB.lt=p2Up()?.08:1;const o={a:+ang.toFixed(4),p:+pow.toFixed(3),s:[+spin[0].toFixed(2),+spin[1].toFixed(2)],i:balls.indexOf(sel),x:+sel.x.toFixed(4),y:+sel.y.toFixed(4),r:NB.app},k=JSON.stringify(o);if(k===NB.la)return;NB.la=k;netOut(o)}
+ else if(NB.ra&&!sim){const r=NB.ra,b=balls[r.i];if(!b||!b.on||r.r!==NB.app)return;sel=b;const k=Math.min(1,dt*(p2Up()?18:5));let d=r.a-ang;d=((d+Math.PI*3)%TAU)-Math.PI;ang+=d*k;pow+=(r.p-pow)*k;spin=[spin[0]+(r.s[0]-spin[0])*k,spin[1]+(r.s[1]-spin[1])*k];if(place){b.x+=(r.x-b.x)*k;b.y+=(r.y-b.y)*k}}}
+// ---- bevosita ulanish (WebRTC): xona egasi taklif qiladi, mehmon "hi" bilan so'raydi; ulanish xabarlari server orqali (/bl/sig), keyin jonli xabarlar to'g'ridan-to'g'ri ----
+const P2={pc:null,ch:null,t:0,n:0},P2ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}]};
+const p2Up=()=>!!(P2.ch&&P2.ch.readyState==='open'),p2Can=()=>typeof RTCPeerConnection!=='undefined';
+function p2Close(){const pc=P2.pc;P2.pc=P2.ch=null;try{pc&&pc.close()}catch(e){}}
+function p2Send(o){if(p2Up())try{P2.ch.send(JSON.stringify(o))}catch(e){}}
+function p2Sig(o){if(NB.room)blApi('/bl/sig',{room:NB.room,data:JSON.stringify(o)})}
+function p2Gather(pc){return new Promise(r=>{if(pc.iceGatheringState==='complete')return r();const t=setTimeout(r,2600);pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);r()}})})}
+function p2Wire(ch){P2.ch=ch;ch.onopen=()=>{if(P2.ch!==ch)return;P2.n=0;NB.la='';NB.lt=0};ch.onclose=()=>{if(P2.ch!==ch)return;P2.ch=null;P2.t=0};
+ ch.onmessage=ev=>{if(P2.ch!==ch)return;let o;try{o=JSON.parse(ev.data)}catch(e){return}try{if(o.t==='d'&&o.d){if(MODE==='net'&&o.d.by!==NB.you){netRecv(o.d,NB.seq+1);NB.t=Math.min(NB.t,.5)}}else netLive(o)}catch(e){oops(e,'aloqa')}}}
+async function p2Offer(){if(!p2Can())return;p2Close();P2.t=Date.now();P2.n++;const room=NB.room,pc=new RTCPeerConnection(P2ICE);P2.pc=pc;p2Wire(pc.createDataChannel('m'));
+ await pc.setLocalDescription(await pc.createOffer());await p2Gather(pc);if(room===NB.room&&P2.pc===pc)p2Sig({o:pc.localDescription.sdp})}
+async function p2Answer(sdp){if(!p2Can())return;p2Close();P2.t=Date.now();const room=NB.room,pc=new RTCPeerConnection(P2ICE);P2.pc=pc;pc.ondatachannel=ev=>{if(P2.pc===pc)p2Wire(ev.channel)};
+ await pc.setRemoteDescription({type:'offer',sdp});await pc.setLocalDescription(await pc.createAnswer());await p2Gather(pc);if(room===NB.room&&P2.pc===pc)p2Sig({a:pc.localDescription.sdp})}
+function p2Signal(d){if(!NB.room||!p2Can())return;try{d=JSON.parse(d)}catch(e){return}
+ if(d.o)p2Answer(d.o).catch(()=>{});else if(d.a){if(P2.pc&&!P2.pc.currentRemoteDescription)P2.pc.setRemoteDescription({type:'answer',sdp:d.a}).catch(()=>{})}
+ else if(d.hi&&NB.you===0&&!p2Up()&&P2.n<6)p2Offer().catch(()=>{})}
+function p2Want(){if(MODE!=='net'||!NB.room||!NB.names[1]||p2Up()||!p2Can()||P2.n>=3||Date.now()-P2.t<15000)return;if(NB.you===0)p2Offer().catch(()=>{});else{P2.t=Date.now();P2.n++;p2Sig({hi:1})}}
+function netTick(dt){if(!NB.room||(MODE!=='net'&&ST!=='net')){if(P2.pc)p2Close();return}netLiveTick(dt);NB.t-=dt;if(NB.t>0||NB.busy||NB.q.length||(sim&&!(NB.rp&&!NB.pend)))return;p2Want();const up=p2Up();NB.t=document.hidden?5:ST==='net'?1.5:(P2.pc&&!up)?1.2:(!myTurn()||ST==='over')?(up?2.5:1):4;const room=NB.room,lob=ST==='net';
  blApi('/bl/poll',{room,since:NB.seq}).then(j=>{if(room!==NB.room)return;if(!j){NB.err='Aloqa yo\'q…';return}NB.err='';if(!j.ok){if(j.error==='room'){NB.msg='Xona topilmadi yoki eskirgan';store.set('net',null);NB.room='';if(MODE==='net')ST='menu'}return}
-  NB.names=j.names||NB.names;if(lob&&ST==='net'&&NB.you===0&&NB.names[1]){NB.seq=j.seq;netNew(NB.seed,0);say((NB.names[1]||'Raqib')+' qo\'shildi! Piramidani buzing',3);haptic('ok');return}
-  if(j.seq>NB.seq&&j.data&&!NB.busy&&!NB.q.length&&!sim){let d=null;try{d=JSON.parse(j.data)}catch(e){}if(d)netRecv(d,j.seq);NB.seq=j.seq}})}
+  NB.names=j.names||NB.names;if(j.sig)p2Signal(j.sig);if(j.aim&&!p2Up()){let o=null;try{o=JSON.parse(j.aim)}catch(e){}netLive(o)}if(lob&&ST==='net'&&NB.you===0&&NB.names[1]){NB.seq=j.seq;netNew(NB.seed,0);say((NB.names[1]||'Raqib')+' qo\'shildi! Piramidani buzing',3);haptic('ok');return}
+  if(j.seq>NB.seq&&j.data&&!NB.busy&&!NB.q.length&&(!sim||NB.rp)){let d=null;try{d=JSON.parse(j.data)}catch(e){}if(d)netRecv(d,j.seq);NB.seq=j.seq}})}
 const netInput=()=>document.getElementById('code');
-function netOpen(){ST='net';NB.msg='';NB.room='';NB.you=-1;const e=netInput();e.value='';e.hidden=false}
+function netOpen(){p2Close();P2.n=0;P2.t=0;ST='net';NB.msg='';NB.room='';NB.you=-1;const e=netInput();e.value='';e.hidden=false}
 function netCreate(){NB.msg='Xona ochilmoqda…';const seed=(Math.random()*2**31)|0;NB.aim=AIM;blApi('/bl/new',{game:'pyr',init:JSON.stringify({v:VAR,pk:PK,seed,aim:AIM})}).then(j=>{if(!j||!j.ok){NB.msg=j?'Xona ochilmadi, qayta urinib ko\'ring':'Ulanib bo\'lmadi. Internetni tekshiring (onlayn o\'yin Telegram ichida ishlaydi)';return}
-  NB.room=j.room;NB.you=0;NB.seq=0;NB.seed=seed;NB.names=['Siz',null];NB.msg='';NB.t=0;store.set('net',j.room);netInput().hidden=true})}
+  p2Close();P2.n=0;P2.t=0;NB.app=NB.rid=NB.got='';NB.hold=0;NB.rp=0;NB.ra=null;NB.room=j.room;NB.you=0;NB.seq=0;NB.seed=seed;NB.names=['Siz',null];NB.msg='';NB.t=0;store.set('net',j.room);netInput().hidden=true})}
 function netJoin(code){code=String(code||'').toLowerCase().replace(/^.*bl-/,'').replace(/[^a-z0-9]/g,'').slice(0,8);if(code.length<4){NB.msg='Kodni to\'liq kiriting';return}ST='net';NB.msg='Ulanmoqda…';netInput().hidden=true;
  blApi('/bl/join',{room:code}).then(j=>{if(!j||!j.ok){NB.msg=!j?'Ulanib bo\'lmadi. Internetni tekshiring':j.error==='full'?'Bu xonada ikki o\'yinchi bor':'Xona topilmadi yoki eskirgan';if(j)store.set('net',null);NB.room='';netInput().hidden=false;return}
-  let init={};try{init=JSON.parse(j.init||'{}')}catch(e){}NB.aim=init.aim==null?1:+init.aim;NB.room=code;NB.you=j.you;NB.names=j.names||[];NB.seed=init.seed|0;NB.msg='';NB.t=0;store.set('net',code);
+  let init={};try{init=JSON.parse(j.init||'{}')}catch(e){}NB.aim=init.aim==null?1:+init.aim;p2Close();P2.n=0;P2.t=0;NB.app=NB.rid=NB.got='';NB.hold=0;NB.rp=0;NB.ra=null;NB.room=code;NB.you=j.you;NB.names=j.names||[];NB.seed=init.seed|0;NB.msg='';NB.t=0;store.set('net',code);
   if(j.you===0&&!NB.names[1]){NB.seq=j.seq||0;if(init.v){VAR=init.v;PK=init.pk;buildTable()}return} // o'z xonamga qaytdim, do'st hali kirmagan
   netNew(NB.seed,0,init.v||'am',init.pk==null?1:init.pk);if(j.seq&&j.data){let d=null;try{d=JSON.parse(j.data)}catch(e){}if(d)netRecv(d,j.seq,true)}NB.seq=j.seq||0;if(ST==='play')say(turn===NB.you?'Navbat sizda':(NAMES()[1-NB.you])+' bilan o\'yin',2.5)})}
 function netAgain(){const seed=(Math.random()*2**31)|0,first=1-NB.first;store.set('net',NB.room);netNew(seed,first);netPush({k:'n',seed,first})}
@@ -158,7 +194,7 @@ function netResign(){netPush({k:'r'});winner=1-NB.you;ST='over';store.set('net',
 const netLink=()=>'https://t.me/Hamronilovabot/app?startapp=bl-'+NB.room;
 function netShare(){const tx="\nHamrohda men bilan bilyard o'ynang!\nXona kodi:\n"+NB.room;try{parent.Telegram.WebApp.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(netLink())+'&text='+encodeURIComponent(tx))}catch(e){netCopy(netLink());NB.msg='Havola nusxalandi'}}
 function netCopy(t){try{navigator.clipboard.writeText(t).then(()=>{},()=>{})}catch(e){}}
-function netLeave(){netInput().hidden=true;if(NB.room&&NB.you===0&&!NB.names[1])store.set('net',null);NB.room='';ST='menu'}
+function netLeave(){p2Close();netInput().hidden=true;if(NB.room&&NB.you===0&&!NB.names[1])store.set('net',null);NB.room='';ST='menu'}
 function drawNet(){const gr=g.createLinearGradient(0,0,0,VH);gr.addColorStop(0,'#1c140c');gr.addColorStop(1,'#0c3a24');g.fillStyle=gr;g.fillRect(0,0,VW,VH);btns=[];const w=Math.min(300,VW-48),x=VW/2-w/2;let y=VH*.14;
  txt("Do'st bilan onlayn",VW/2,y,26,'#f5efe0','center',800);txt((VAR==='am'?'Amerikanka':'Moskva')+' · luza '+(PK?'tor':'keng')+' · nishon '+((NB.room&&NB.you===0?NB.aim:AIM)?'bor':'yo\'q'),VW/2,y+30,13,'#c9bfae','center',500);y+=70;const e=netInput();
  if(NB.room&&NB.you===0){txt("Do'stingiz kutilmoqda"+'.'.repeat(1+Math.floor(T*2)%3),VW/2,y,15,'#d9a441','center',600);y+=40;g.fillStyle='rgba(255,255,255,.08)';rr(x,y,w,64,14);g.fill();txt(NB.room,VW/2,y+33,28,'#f5efe0','center',800);btns.push({x,y,w,h:64,cb:()=>{netCopy(NB.room);NB.msg='Kod nusxalandi'}});y+=80;
@@ -306,7 +342,7 @@ let btns=[];
 function button(x,y,w,h,label,cb,col='#d9a441',tc='#1a1208',sz=17){g.fillStyle='rgba(0,0,0,.35)';rr(x,y+3,w,h,h/2.6);g.fill();g.fillStyle=col;rr(x,y,w,h,h/2.6);g.fill();txt(label,x+w/2,y+h/2+1,sz,tc);btns.push({x,y,w,h,cb})}
 function drawHUD(){const nm=NAMES();
  // o'yinchilar va tokchalar
- if(aiTurn()&&AI&&AI.ph==='think')txt("o'ylayapti…",VW*.75,74+2,11,'#d9a441','center',600);if(MODE==='net'&&ST==='play'){txt(myTurn()?'Navbat sizda':'Raqib navbati…',VW/2,74+2,11,myTurn()?'#7ad13a':'#d9a441','center',600);if(NB.err)txt(NB.err,VW/2,VH-L.bot+6,10.5,'#ff8a7a','center',600)}
+ if(aiTurn()&&AI&&AI.ph==='think')txt("o'ylayapti…",VW*.75,74+2,11,'#d9a441','center',600);if(MODE==='net'&&ST==='play'){txt((p2Up()?'⚡ ':'☁ ')+(myTurn()?'Navbat sizda':'Raqib navbati…'),VW/2,74+2,11,myTurn()?'#7ad13a':'#d9a441','center',600);if(NB.err)txt(NB.err,VW/2,VH-L.bot+6,10.5,'#ff8a7a','center',600)}
  if(MODE==='learn')lsTop();else for(let p=0;p<(MODE==='solo'?1:2);p++){const w=VW/2-18,x=p?VW/2+6:12,y=10,act=turn===p&&ST==='play';g.fillStyle=act?'rgba(217,164,65,.22)':'rgba(255,255,255,.06)';rr(x,y,w,54,12);g.fill();if(act){g.strokeStyle='#d9a441';g.lineWidth=1.5;g.stroke()}
   txt(nm[p],x+12,y+16,14,act?'#ffd98a':'#c9bfae','left');txt(score[p]+' / '+NEED,x+w-12,y+16,14,'#fff','right',800);for(let i=0;i<NEED;i++){const bx=x+16+i*((w-32)/(NEED-1)),by=y+38;g.fillStyle=i<score[p]?'#f2ecdc':'rgba(255,255,255,.12)';g.beginPath();g.arc(bx,by,6.5,0,TAU);g.fill()}if(debt[p])txt('qarz: '+debt[p],x+w/2,y+16,11,'#ff8a7a')}
  if(MODE==='solo')txt('Mashq',VW*.75,37,16,'#c9bfae');
@@ -528,7 +564,7 @@ function drawLsn(){const gr=g.createLinearGradient(0,0,0,VH);gr.addColorStop(0,'
 
 
 function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;try{tick(dt)}catch(e){oops(e,"o'yin")}try{render();if(ERR&&ST!=='menu'){g.setTransform(DPR,0,0,DPR,0,0);txt('⚠ '+ERR,VW/2,VH-6,9,'#ff9a8a','center',600)}}catch(e){oops(e,'chizish')}requestAnimationFrame(frame)}
-window.__bil={get btns(){return btns},LSN,lsStart,lsOpen,lsRun,lsOk,lsA0,lsTry,lsDemo,get LS(){return LS},get balls(){return balls},step,newGame,fire,endShot,RAILS,get s(){return{ang,ST,turn,score,debt,sim,brk,place,msg,winner,pick,VAR}},setVar(v){VAR=v},cupStart,cupExit,get CS(){return CS},set CS(v){CS=v},get CUP(){return CUP},RIV,predict,setAim(v){AIM=v},get AIMG(){return AIMG},NB,netOpen,netCreate,netJoin,netAgain,netResign,snap,applySnap,setC(e,f){E_C=e;F_C=f},setMB(v){MU_BB=v},setJ2(e,k){E_J=e;HK=k},setJ(v){JIT=v},setPk(v){PK=v;buildTable()},get HOLES(){return HOLES},setLvl(v){LVL=v},tick,get ai(){return AI},takeBall,set(o){if(o.ang!=null)ang=o.ang;if(o.pow!=null)pow=o.pow;if(o.spin)spin=o.spin;if(o.sel!=null)sel=balls[o.sel]},run(){let n=0;while(sim&&n++<200000){if(!step(DT)){endShot();break}}return n},W,H,R};
+window.__bil={get btns(){return btns},P2,p2Up,netLive,get NBs(){return{seq:NB.seq,app:NB.app,rid:NB.rid,got:NB.got,hold:NB.hold,rp:NB.rp,q:NB.q.length,ra:!!NB.ra}},LSN,lsStart,lsOpen,lsRun,lsOk,lsA0,lsTry,lsDemo,get LS(){return LS},get balls(){return balls},step,newGame,fire,endShot,RAILS,get s(){return{ang,ST,turn,score,debt,sim,brk,place,msg,winner,pick,VAR}},setVar(v){VAR=v},cupStart,cupExit,get CS(){return CS},set CS(v){CS=v},get CUP(){return CUP},RIV,predict,setAim(v){AIM=v},get AIMG(){return AIMG},NB,netOpen,netCreate,netJoin,netAgain,netResign,snap,applySnap,setC(e,f){E_C=e;F_C=f},setMB(v){MU_BB=v},setJ2(e,k){E_J=e;HK=k},setJ(v){JIT=v},setPk(v){PK=v;buildTable()},get HOLES(){return HOLES},setLvl(v){LVL=v},tick,get ai(){return AI},takeBall,set(o){if(o.ang!=null)ang=o.ang;if(o.pow!=null)pow=o.pow;if(o.spin)spin=o.spin;if(o.sel!=null)sel=balls[o.sel]},run(){let n=0;while(sim&&n++<200000){if(!step(DT)){endShot();break}}return n},W,H,R};
 if(ROOM0)netJoin(ROOM0);
 requestAnimationFrame(frame);
 </script></body></html>

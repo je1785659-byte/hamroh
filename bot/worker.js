@@ -1,4 +1,4 @@
-// Hamroh bot — Cloudflare Worker (Telegram webhook). Versiya: 21.11.2026-20
+// Hamroh bot — Cloudflare Worker (Telegram webhook). Versiya: 24.11.2026-21
 // Settings → Variables and Secrets: BOT_TOKEN (secret). Optional: WEBHOOK_SECRET (secret).
 // Settings → Bindings: D1 database, variable name DB (statistika va admin panel uchun).
 // Settings → Bindings: Workers AI, variable name AI (kaloriya: suratdan taomni aniqlash). Optional vars: FOOD_MODEL, FOOD_USER_DAY, FOOD_ALL_DAY.
@@ -392,10 +392,24 @@ async function blNudge(env,r,you,now){
 async function handleBlPoll(c,env){
   const [r,err,you]=await blRoom(c);if(err)return err;if(you<0)return J({ok:false},403);
   const since=parseInt(c.f.get('since'))||0;
-  await c.db.prepare(`UPDATE blroom SET lp${you}=?2 WHERE id=?1`).bind(r.id,Date.now()).run();
-  return J({ok:true,seq:r.seq,names:[r.n0,r.n1||null],data:r.seq>since?r.data:undefined});
+  const now=Date.now();await blxSchema(c.db);
+  const x=(await c.db.batch([c.db.prepare(`UPDATE blroom SET lp${you}=?2 WHERE id=?1`).bind(r.id,now),c.db.prepare('SELECT k,data,t FROM blx WHERE room=?1 AND dst=?2').bind(r.id,you)]))[1].results||[];
+  const sig=x.find(q=>q.k==='sig'),aim=x.find(q=>q.k==='aim'&&now-q.t<BL_AIM_TTL);
+  if(sig)await c.db.prepare("DELETE FROM blx WHERE room=?1 AND dst=?2 AND k='sig'").bind(r.id,you).run(); // ulanish xabari bir marta yetkaziladi
+  return J({ok:true,seq:r.seq,names:[r.n0,r.n1||null],data:r.seq>since?r.data:undefined,sig:sig?sig.data:undefined,aim:aim?aim.data:undefined});
 }
-const BL_ROUTES={'/bl/new':handleBlNew,'/bl/join':handleBlJoin,'/bl/push':handleBlPush,'/bl/poll':handleBlPoll};
+// Jonli ko'rinish: raqibga bevosita ulanish (WebRTC) xabari yoki — ulanib bo'lmasa — mo'ljal holati yetkaziladi. O'yin holatiga tegmaydi.
+const BL_AIM_TTL=4000;
+async function blxSchema(db){if(blxSchema.ok)return;await db.prepare('CREATE TABLE IF NOT EXISTS blx(room TEXT,dst INTEGER,k TEXT,data TEXT,t INTEGER,PRIMARY KEY(room,dst,k))').run();blxSchema.ok=1}
+const blRelay=(k,max)=>async(c,env)=>{
+  const [r,err,you]=await blRoom(c);if(err)return err;if(you<0)return J({ok:false},403);
+  const data=String(c.f.get('data')||'');if(!r.p1||!data||data.length>max)return J({ok:false});
+  await blxSchema(c.db);const now=Date.now();
+  await c.db.batch([c.db.prepare('DELETE FROM blx WHERE t<?1').bind(now-BL_TTL),
+    c.db.prepare('INSERT INTO blx(room,dst,k,data,t) VALUES(?1,?2,?3,?4,?5) ON CONFLICT(room,dst,k) DO UPDATE SET data=?4,t=?5').bind(r.id,1-you,k,data,now)]);
+  return J({ok:true});
+};
+const BL_ROUTES={'/bl/new':handleBlNew,'/bl/join':handleBlJoin,'/bl/push':handleBlPush,'/bl/poll':handleBlPoll,'/bl/sig':blRelay('sig',12000),'/bl/aim':blRelay('aim',600)};
 async function handleBl(path,req,env){const [c,err]=await blCtx(req,env);return err||BL_ROUTES[path](c,env)}
 
 // ---- Statistika (D1 binding: DB) ----
