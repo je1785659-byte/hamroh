@@ -289,7 +289,8 @@ function aiPick(){const obs=balls.filter(b=>b.on&&!b.cue);let best=obs[0],bd=-1;
 // ================= CHIZISH =================
 let VW=0,VH=0,DPR=1,S=1,TX0=0,TY0=0,L={};
 function fit(){DPR=Math.min(2.5,devicePixelRatio||1);VW=innerWidth;VH=innerHeight;cv.width=Math.round(VW*DPR);cv.height=Math.round(VH*DPR);cv.style.width=VW+'px';cv.style.height=VH+'px';
- const top=74,bot=84,side=14,pw=46,rim=22,aw=VW-side-pw-rim*2-6,ah=VH-top-bot-rim*2;S=Math.min(aw/W,ah/H);TX0=side+rim+(aw-W*S)/2;TY0=top+rim+(ah-H*S)/2;
+ const top=74,bot=84,side=14,pw=46,rim=22,aw=Math.max(1,VW-side-pw-rim*2-6),ah=Math.max(1,VH-top-bot-rim*2);S=Math.max(1e-3,Math.min(aw/W,ah/H));// ekran juda kichrayganda (klaviatura, bo'lingan oyna) o'lcham manfiy bo'lmasin
+ TX0=side+rim+(aw-W*S)/2;TY0=top+rim+(ah-H*S)/2;
  L={top,bot,rim,px:TX0+W*S+rim+8,pw:pw-14,py:TY0+30,ph:H*S-60}}
 addEventListener('resize',fit);fit();PK=store.get('pk',1);buildTable();
 const X=x=>TX0+x*S,Y=y=>TY0+y*S;

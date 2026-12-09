@@ -2374,10 +2374,18 @@ function hamrohHook(w,g){try{const G=typeof g==='function'?g:()=>g;
 window.hamrohErr=hamrohErr;window.hamrohHook=hamrohHook;
 const errGame=()=>({shaxmat:'shaxmat',shashka:'shashka',bog:'bog',bilyard:'bilyard',port:'port',yugur:'yugur',prava:'prava',sert:'sert',kkal:'kkal'}[current]||'ilova');
 hamrohHook(window,errGame);
-// qotish sezgichi: o'yin va ilova bitta oqimda ishlaydi, shuning uchun soat 5 s+ "sakrasa" — ekran shuncha qotgan. Fon/uyqu hisobga olinmaydi.
-(function(){let last=performance.now(),vis=last;document.addEventListener('visibilitychange',()=>{vis=last=performance.now()});
-  setInterval(()=>{const t=performance.now(),gap=t-last;last=t;if(document.visibilityState!=='visible'||t-vis<gap+500||gap<5000)return;
-    hamrohErr(errGame(),'freeze','Ekran '+(gap<10000?'5–10':gap<30000?'10–30':'30+')+' s qotib qoldi')},1000)})();
+// qotish sezgichi. Haqiqiy qotish = asosiy oqim band (o'yin ishlab turibdi, ekran javob bermaydi).
+// Telefon uxlashi yoki Telegram fonga ketishi qotish emas: bunda soat sakraydi, lekin hech narsa bajarilmagan.
+// Chrome asosidagi qurilmalar (Android, kompyuter) "uzun vazifa"ni o'zi aytadi — faqat shunga ishonamiz.
+// iPhone'da bu imkoniyat yo'q: soat sakrashiga qaraymiz, lekin 30 s dan uzuni uxlash deb hisoblanadi.
+const freezeLabel=ms=>'Ekran '+(ms<10000?'5–10':ms<30000?'10–30':'30+')+' s qotib qoldi';
+(function(){const LT=typeof PerformanceObserver!=='undefined'&&(PerformanceObserver.supportedEntryTypes||[]).includes('longtask');
+  if(LT){try{new PerformanceObserver(l=>{for(const e of l.getEntries())if(e.duration>=5000&&document.visibilityState==='visible')hamrohErr(errGame(),'freeze',freezeLabel(e.duration))}).observe({type:'longtask'})}catch(e){}return}
+  let last=performance.now(),vis=last;const reset=()=>{vis=last=performance.now()};
+  document.addEventListener('visibilitychange',reset);addEventListener('pageshow',reset);addEventListener('focus',reset);addEventListener('blur',reset);
+  try{tg&&tg.onEvent&&(tg.onEvent('activated',reset),tg.onEvent('deactivated',reset))}catch(e){}
+  setInterval(()=>{const t=performance.now(),gap=t-last;last=t;if(document.visibilityState!=='visible'||t-vis<gap+500||gap<5000||gap>=30000)return;
+    hamrohErr(errGame(),'freeze',freezeLabel(gap))},1000)})();
 /* ---------- STATISTIKA: ilovada o'tkazilgan vaqt (faqat Telegram ichida) ---------- */
 function statTick(){const n=Date.now();if(document.visibilityState==='visible')STAT.secs+=Math.min(30,(n-STAT.last)/1000);STAT.last=n}
 function statSend(beacon){
@@ -4007,7 +4015,7 @@ function viewSp(B,i){
   $('#spback').onclick=()=>{srHush();clearInterval(spTimer);srView='menu';viewSert()};
 }
 
-const APP_VER='20261124a';
+const APP_VER='20261209a';
 (function(){try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.v||j.v===APP_VER)return;
   const k='hv_'+j.v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1);const u=new URL(location.href);u.searchParams.set('v',j.v);location.replace(u.toString())}).catch(()=>{})}catch(e){}})();
 // oflayn rejim: ilova va o'yinlar internetsiz ham ochiladi

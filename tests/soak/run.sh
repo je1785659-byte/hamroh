@@ -15,6 +15,8 @@ run "Bilyard darslari" node tests/soak/darslar.cjs
 node tests/soak/net-srv.mjs >/dev/null 2>&1 & NS=$!; sleep 2
 run "Bilyard onlayn: bevosita ulanish" node tests/soak/bilyard-onlayn.cjs p2p
 run "Bilyard onlayn: faqat server" node tests/soak/bilyard-onlayn.cjs server
+run "Kichik va o'zgaruvchan ekran" node tests/soak/kichik-ekran.cjs
+run "Qotish sezgichi: uxlash qotish emas" node tests/soak/qotish.cjs
 kill $NS
 run "Port: missiyalar va 10 daqiqalik o'yin" node tests/soak/port.cjs
 run "Bot sinovlari" bash -c 'cd bot && npm test --silent 2>&1 | grep -E "^# (pass|fail)"; cd .. && npm --prefix bot test --silent >/dev/null 2>&1'
