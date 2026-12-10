@@ -10,10 +10,16 @@ jobs:
   yigish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Xatolarni olish
         run: |
-          curl -fsS https://hamroh-bot.je1785659.workers.dev/errs.json | jq '.errs' > xatolar/errs.json
+          curl -fsS https://hamroh-bot.je1785659.workers.dev/errs.json -o /tmp/javob.txt
+          # Bot eski versiyada bo'lsa JSON o'rniga "Hamroh bot ishlayapti" matnini qaytaradi
+          if ! jq -e '.errs | type == "array"' /tmp/javob.txt > /dev/null 2>&1; then
+            echo "::error::Bot /errs.json uchun JSON qaytarmadi. bot/worker.js Cloudflare'ga yangi versiyada joylanganini tekshiring. Javob boshi: $(head -c 120 /tmp/javob.txt)"
+            exit 1
+          fi
+          jq '.errs' /tmp/javob.txt > xatolar/errs.json
       - name: O'zgargan bo'lsa saqlash
         run: |
           git config user.name "hamroh-xatolar"
