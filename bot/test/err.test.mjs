@@ -63,3 +63,27 @@ test('/xatolar is silent for someone who is not an admin', async () => {
   await cmd('/xatolar', P2);
   assert.equal(world.tg.filter(c => c.method === 'sendMessage' && /b is undefined/.test(c.body.text || '')).length, 0);
 });
+
+// Kundalik eksport: GitHub har kuni /errs.json ni oladi, Claude o'qib tuzatadi. Unda faqat xato matni bor — kim ekanligi yo'q.
+const getJson = async path => { const w = (await import('../worker.js')).default; const r = await w.fetch(new Request('https://bot.test' + path), env); return { status: r.status, body: await r.json() }; };
+
+test('the daily export lists the last 7 days of errors with their stack, newest problems first by count', async () => {
+  await report(P1, { m: 'A broke' }); await report(P2, { m: 'B broke', g: 'shaxmat' }); await report(P1, { m: 'B broke', g: 'shaxmat' });
+  const r = await getJson('/errs.json');
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.errs.map(e => [e.g, e.m, e.n, e.users]), [['shaxmat', 'B broke', 2, 2], ['bilyard', 'A broke', 1, 1]]);
+  assert.match(r.body.errs[1].s, /bilyard\/index.html/);
+  assert.equal(r.body.errs[1].v, '20261121c');
+});
+
+test('the export never contains who reported an error', async () => {
+  await report(P1, { m: 'A broke' });
+  const txt = JSON.stringify((await getJson('/errs.json')).body);
+  assert.doesNotMatch(txt, /101|Ali/);
+});
+
+test('errors older than 7 days are left out of the export', async () => {
+  await report(P1, { m: 'old one' });
+  env.DB.raw.exec('UPDATE errs SET last=last-8*86400000');
+  assert.deepEqual((await getJson('/errs.json')).body.errs, []);
+});

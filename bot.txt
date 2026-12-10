@@ -1,4 +1,4 @@
-// Hamroh bot — Cloudflare Worker (Telegram webhook). Versiya: 24.11.2026-21
+// Hamroh bot — Cloudflare Worker (Telegram webhook). Versiya: 10.12.2026-1
 // Settings → Variables and Secrets: BOT_TOKEN (secret). Optional: WEBHOOK_SECRET (secret).
 // Settings → Bindings: D1 database, variable name DB (statistika va admin panel uchun).
 // Settings → Bindings: Workers AI, variable name AI (kaloriya: suratdan taomni aniqlash). Optional vars: FOOD_MODEL, FOOD_USER_DAY, FOOD_ALL_DAY.
@@ -513,6 +513,12 @@ async function errNotify(env,db,day,e){
   const t='⚠️ <b>Yangi xato</b> · '+escH(e.g)+(e.k==='freeze'?' (qotib qoldi)':'')+'\n<code>'+escH(e.m)+'</code>\n'+escH(e.v)+' · '+escH(e.pf)+(e.s?'\n<pre>'+escH(e.s.slice(0,500))+'</pre>':'')+'\n\nHammasi: /xatolar';
   for(const a of await getAdmins(db))try{await say(env,+a,t,{parse_mode:'HTML'})}catch(x){}
 }
+// Kundalik eksport (GitHub Action oladi): oxirgi 7 kun xatolari, stek bilan. Foydalanuvchi id/ismi yo'q.
+async function handleErrExport(env){
+  const db=await D(env).catch(()=>null);if(!db)return J({ok:true,errs:[]});await errSchema(db);
+  const r=(await db.prepare('SELECT k,g,kind,m,s,v,pf,n,users,first,last FROM errs WHERE last>=?1 ORDER BY n DESC LIMIT 50').bind(Date.now()-7*DAY).all()).results;
+  return J({ok:true,at:Date.now(),errs:r});
+}
 async function errListText(db){await errSchema(db);
   const r=(await db.prepare('SELECT g,kind,m,n,users FROM errs WHERE last>=?1 ORDER BY n DESC LIMIT 15').bind(Date.now()-7*DAY).all()).results;
   if(!r.length)return '✅ Oxirgi 7 kunda o‘yinlarda xato qayd etilmadi.';
@@ -908,6 +914,7 @@ export default {
     if(path==='/hello'&&req.method==='POST')return handleHello(req,env);
     if(path==='/ping'&&req.method==='POST')return handlePing(req,env);
     if(path==='/err'&&req.method==='POST')return handleErr(req,env);
+    if(path==='/errs.json'&&req.method==='GET')return handleErrExport(env);
     if(path==='/admin/stats'&&req.method==='POST')return handleStats(req,env);
     if(path==='/admin/check'&&req.method==='POST')return handleCheck(req,env);
     if(path==='/food'&&req.method==='POST')return handleFood(req,env);
