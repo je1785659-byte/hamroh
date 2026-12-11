@@ -1,1 +1,9 @@
-[]
+[
+  {
+    "k": "0e687458699094c0",
+    "holat": "tuzatildi",
+    "versiya": "20261209a",
+    "sana": "2026-12-11",
+    "izoh": "Shaxmat, iPhone, 'Ekran 30+ s qotib qoldi' — eski 20261124a versiyada (09.12 04:38 UTC). Sabab: qotish sezgichi telefon uxlashini qotish deb hisoblagan. 7c46142 (20261209a) da tuzatilgan: iPhone'da 30 s+ sakrash uxlash deb olinadi. tests/soak/qotish.cjs hozir o'tadi (chrome, iphone OK). Yangi versiyada qaytmagan."
+  }
+]
